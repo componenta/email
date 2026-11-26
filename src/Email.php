@@ -17,6 +17,7 @@ final readonly class Email implements Stringable, JsonSerializable
     public string $value;
     public string $local;
     public string $domain;
+    private string $mailbox;
 
     public function __construct(string $email)
     {
@@ -38,6 +39,7 @@ final readonly class Email implements Stringable, JsonSerializable
             throw new InvalidArgumentException('Email component exceeds its octet limit.');
         }
 
+        $this->mailbox = self::decodeLocal($local);
         $this->local = $local;
         $this->domain = strtolower($domain);
         $this->value = $this->local . '@' . $this->domain;
@@ -63,11 +65,8 @@ final readonly class Email implements Stringable, JsonSerializable
      */
     public function equals(self $other, bool $strict = true): bool
     {
-        $left = self::unquoteLocal($this->local);
-        $right = self::unquoteLocal($other->local);
-
         return $this->domain === $other->domain
-            && ($strict ? $left === $right : strcasecmp($left, $right) === 0);
+            && ($strict ? $this->mailbox === $other->mailbox : strcasecmp($this->mailbox, $other->mailbox) === 0);
     }
 
     /** Returns the last DNS label, or null for an address literal. */
@@ -89,7 +88,7 @@ final readonly class Email implements Stringable, JsonSerializable
     /** Obscures at least one character of the local part; not anonymization. */
     public function masked(): string
     {
-        $local = self::unquoteLocal($this->local);
+        $local = $this->mailbox;
         $length = strlen($local);
         if ($length === 0) {
             return '*@' . $this->domain;
@@ -102,18 +101,30 @@ final readonly class Email implements Stringable, JsonSerializable
             . '@' . $this->domain;
     }
 
-    /** Decode SMTP quoted-pairs without changing the stored mailbox spelling. */
-    private static function unquoteLocal(string $local): string
+    /** Accept SMTP Dot-string or a single Quoted-string, not obsolete mixed forms. */
+    private static function decodeLocal(string $local): string
     {
         if (!str_starts_with($local, '"')) {
+            if (str_contains($local, '"') || str_contains($local, '\\')) {
+                throw new InvalidArgumentException('Unsupported mixed quoted local part.');
+            }
+
             return $local;
+        }
+
+        if (!str_ends_with($local, '"')) {
+            throw new InvalidArgumentException('Invalid quoted local part.');
         }
 
         $content = substr($local, 1, -1);
         $decoded = '';
         for ($i = 0, $length = strlen($content); $i < $length; ++$i) {
-            if ($content[$i] === '\\' && $i + 1 < $length) {
-                ++$i;
+            if ($content[$i] === '\\') {
+                if (++$i >= $length) {
+                    throw new InvalidArgumentException('Invalid quoted pair.');
+                }
+            } elseif ($content[$i] === '"') {
+                throw new InvalidArgumentException('Unsupported mixed quoted local part.');
             }
             $decoded .= $content[$i];
         }

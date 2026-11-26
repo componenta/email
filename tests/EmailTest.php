@@ -77,3 +77,13 @@ it('masks semantic local-part characters rather than SMTP quoting syntax', funct
         ->and(Email::fromString('"ab"@example.com')->masked())->toBe('a*@example.com')
         ->and(Email::fromString('""@example.com')->masked())->toBe('*@example.com');
 });
+
+it('rejects obsolete mixed quoted local parts instead of corrupting their meaning', function (string $email): void {
+    expect(Email::tryFromString($email))->toBeNull();
+})->with(['a."b"@example.com', '"a".b@example.com', '"a"."b"@example.com']);
+
+it('preserves escaped quotes inside a single SMTP quoted local part', function (): void {
+    $email = Email::fromString('"a\"b"@example.com');
+    expect($email->equals(Email::fromString($email->value)))->toBeTrue()
+        ->and($email->masked())->toBe('a"*@example.com');
+});

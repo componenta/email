@@ -58,3 +58,5 @@ The constructor trims ordinary surrounding ASCII spaces, rejects control charact
 - `masked()` hides at least one local-part character; it does not anonymize the address
 
 Equality compares decoded SMTP local parts (RFC 5321 §4.1.2): equivalent quoted forms compare equal, without changing the original accepted spelling used for string and JSON output. Masking hides semantic local-part characters, not merely quote syntax.
+
+The supported ASCII SMTP local-part forms are a dot-string or a single quoted string accepted by PHP's validator. Obsolete mixed quoted/unquoted words are rejected rather than decoded ambiguously. This intentionally remains a subset of the full SMTP mailbox grammar.

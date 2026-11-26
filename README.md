@@ -10,8 +10,6 @@ Use it at application boundaries where a validated email address should be repre
 composer require componenta/email
 ```
 
-Requires the `mbstring` extension.
-
 ## Related Packages
 
 This package validates email values without neighboring Componenta packages.
@@ -29,11 +27,11 @@ use Componenta\Stdlib\Email;
 
 $email = Email::fromString('Ada@Example.COM');
 
-(string) $email;        // "ada@example.com"
-$email->local;          // "ada"
+(string) $email;        // "Ada@example.com"
+$email->local;          // "Ada"
 $email->domain;         // "example.com"
 $email->isFromDomain('example.com'); // true
-$email->masked();       // "ad*@example.com"
+$email->masked();       // "Ad*@example.com"
 ```
 
 ## Validation
@@ -50,11 +48,11 @@ Use `Email::tryFromString()` when invalid input should produce `null`.
 
 ## Normalization
 
-The constructor trims whitespace, removes invisible control characters, and lowercases both local and domain parts. The stored `value`, `__toString()`, and `jsonSerialize()` all return the normalized address.
+The constructor trims ordinary surrounding ASCII spaces, rejects control characters and non-ASCII input, preserves local-part case and lowercases the domain. Limits are in octets. Unicode domains must be converted to ASCII A-labels before construction; SMTPUTF8 is not supported. Validation uses PHP FILTER_VALIDATE_EMAIL and does not verify mailbox ownership or deliverability.
 
 ## Helpers
 
-- `equals()` compares normalized addresses
-- `tld()` returns the last domain segment
+- `equals()` compares local parts case-sensitively by default; opt into `strict: false` only as application policy
+- `tld()` returns the last DNS label or null for address literals
 - `isFromDomain()` performs case-insensitive domain comparison
-- `masked()` returns a log/UI-safe representation
+- `masked()` hides at least one local-part character; it does not anonymize the address

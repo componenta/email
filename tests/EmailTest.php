@@ -6,13 +6,13 @@ namespace Componenta\Stdlib\Tests;
 
 use Componenta\Stdlib\Email;
 
-it('normalizes valid email addresses to lowercase', function (): void {
+it('preserves local-part case and lowercases the domain', function (): void {
     $email = Email::fromString(' John.Doe@Example.COM ');
 
-    expect((string) $email)->toBe('john.doe@example.com')
-        ->and($email->local)->toBe('john.doe')
+    expect((string) $email)->toBe('John.Doe@example.com')
+        ->and($email->local)->toBe('John.Doe')
         ->and($email->domain)->toBe('example.com')
-        ->and($email->jsonSerialize())->toBe('john.doe@example.com');
+        ->and($email->jsonSerialize())->toBe('John.Doe@example.com');
 });
 
 it('rejects invalid email addresses and offers a nullable constructor', function (): void {
@@ -28,11 +28,12 @@ it('exposes domain helpers and a masked representation', function (): void {
         ->and($email->masked())->toBe('re****@example.co.uk');
 });
 
-it('distinguishes original local-part case only in strict equality mode', function (): void {
+it('uses strict equality by default with explicit opt-in folding', function (): void {
     $upper = Email::fromString('User@example.com');
     $lower = Email::fromString('user@EXAMPLE.COM');
 
-    expect($upper->equals($lower))->toBeTrue()
+    expect($upper->equals($lower))->toBeFalse()
+        ->and($upper->equals($lower, strict: false))->toBeTrue()
         ->and($upper->equals($lower, strict: true))->toBeFalse()
         ->and($upper->equals(Email::fromString('User@EXAMPLE.COM'), strict: true))->toBeTrue();
 });
@@ -40,8 +41,25 @@ it('distinguishes original local-part case only in strict equality mode', functi
 it('masks every valid local-part length without negative repeat counts', function (string $address, string $expected): void {
     expect(Email::fromString($address)->masked())->toBe($expected);
 })->with([
-    'one character' => ['a@b.co', 'a@b.co'],
-    'two characters' => ['ab@b.co', 'ab@b.co'],
+    'one character' => ['a@b.co', '*@b.co'],
+    'two characters' => ['ab@b.co', 'a*@b.co'],
     'three characters' => ['abc@b.co', 'ab*@b.co'],
     'longer local part' => ['reader@example.com', 're****@example.com'],
 ]);
+
+
+it('preserves quoted local parts containing @', function (): void {
+    $email = Email::fromString('"a@B"@EXAMPLE.COM');
+    expect($email->local)->toBe('"a@B"')
+        ->and($email->domain)->toBe('example.com')
+        ->and((string) $email)->toBe('"a@B"@example.com')
+        ->and($email->equals(Email::fromString($email->jsonSerialize())))->toBeTrue();
+});
+
+it('rejects control characters rather than repairing addresses', function (string $input): void {
+    expect(Email::tryFromString($input))->toBeNull();
+})->with(["a\nb@example.com", "a@example.com\r\n", "\0a@example.com", "a\tb@example.com"]);
+
+it('does not return a DNS top-level domain for an address literal', function (): void {
+    expect(Email::fromString('a@[127.0.0.1]')->tld())->toBeNull();
+});

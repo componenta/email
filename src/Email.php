@@ -8,47 +8,38 @@ use InvalidArgumentException;
 use JsonSerializable;
 use Stringable;
 
+/**
+ * An ASCII mailbox accepted by PHP's email validator.
+ * Local-part case is preserved; domains are case-insensitive.
+ */
 final readonly class Email implements Stringable, JsonSerializable
 {
     public string $value;
     public string $local;
     public string $domain;
 
-    private string $originalLocal;
-
-    /**
-     * @throws InvalidArgumentException If the email address is empty, malformed, or too long.
-     */
     public function __construct(string $email)
     {
-        $email = trim($email);
-        $email = preg_replace('/[\x00-\x1F\x7F\xA0]/u', '', $email) ?? $email;
-
-        if ($email === '') {
-            throw new InvalidArgumentException('Email cannot be empty');
+        // Only ordinary surrounding spaces are accepted as presentation whitespace.
+        if (preg_match('/[^\x20-\x7E]/', $email) === 1) {
+            throw new InvalidArgumentException('Email must contain printable ASCII characters only.');
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new InvalidArgumentException("Invalid email format: {$email}");
+        $email = trim($email, ' ');
+        if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new InvalidArgumentException('Invalid email address.');
         }
 
-        if (mb_strlen($email) > 254) {
-            throw new InvalidArgumentException('Email cannot exceed 254 characters');
+        // A quoted local-part may itself contain an @.
+        $separator = strrpos($email, '@');
+        $local = substr($email, 0, $separator);
+        $domain = substr($email, $separator + 1);
+        if (strlen($local) > 64 || strlen($domain) > 253) {
+            throw new InvalidArgumentException('Email component exceeds its octet limit.');
         }
 
-        [$local, $domain] = explode('@', $email, 2);
-
-        if (mb_strlen($local) > 64) {
-            throw new InvalidArgumentException('Email local part cannot exceed 64 characters');
-        }
-
-        if (mb_strlen($domain) > 253) {
-            throw new InvalidArgumentException('Email domain cannot exceed 253 characters');
-        }
-
-        $this->originalLocal = $local;
-        $this->local = mb_strtolower($local);
-        $this->domain = mb_strtolower($domain);
+        $this->local = $local;
+        $this->domain = strtolower($domain);
         $this->value = $this->local . '@' . $this->domain;
     }
 
@@ -67,49 +58,40 @@ final readonly class Email implements Stringable, JsonSerializable
     }
 
     /**
-     * Compares two email addresses.
-     *
-     * @param bool $strict When true, the original local part is compared case-sensitively.
-     *                     The domain remains case-insensitive in both modes.
+     * By default compares local parts case-sensitively (RFC 5321).
+     * Use strict: false only when the application deliberately ignores local-part case.
      */
-    public function equals(self $other, bool $strict = false): bool
+    public function equals(self $other, bool $strict = true): bool
     {
-        if ($strict) {
-            return $this->originalLocal === $other->originalLocal
-                && $this->domain === $other->domain;
+        return $this->domain === $other->domain
+            && ($strict ? $this->local === $other->local : strcasecmp($this->local, $other->local) === 0);
+    }
+
+    /** Returns the last DNS label, or null for an address literal. */
+    public function tld(): ?string
+    {
+        if (str_starts_with($this->domain, '[')) {
+            return null;
         }
 
-        return $this->value === $other->value;
+        $position = strrpos($this->domain, '.');
+        return $position === false ? null : substr($this->domain, $position + 1);
     }
 
-    /**
-     * Returns the TLD of the domain: "example.co.uk" -> "uk".
-     */
-    public function tld(): string
-    {
-        return substr($this->domain, (int) strrpos($this->domain, '.') + 1);
-    }
-
-    /**
-     * Checks whether the address belongs to the given domain.
-     */
     public function isFromDomain(string $domain): bool
     {
-        return $this->domain === mb_strtolower(trim($domain));
+        return $this->domain === strtolower(trim($domain, ' '));
     }
 
-    /**
-     * Masks the address for logs and UI while keeping at most the available
-     * first two characters visible for short local parts.
-     */
+    /** Obscures at least one character of the local part; not anonymization. */
     public function masked(): string
     {
-        $length = mb_strlen($this->local);
-        $visible = min($length, max(2, (int) floor($length / 3)));
-        $masked = mb_substr($this->local, 0, $visible)
-            . str_repeat('*', $length - $visible);
+        $length = strlen($this->local);
+        $visible = min($length - 1, max(2, intdiv($length, 3)));
 
-        return $masked . '@' . $this->domain;
+        return substr($this->local, 0, $visible)
+            . str_repeat('*', $length - $visible)
+            . '@' . $this->domain;
     }
 
     public function jsonSerialize(): string

@@ -63,8 +63,11 @@ final readonly class Email implements Stringable, JsonSerializable
      */
     public function equals(self $other, bool $strict = true): bool
     {
+        $left = self::unquoteLocal($this->local);
+        $right = self::unquoteLocal($other->local);
+
         return $this->domain === $other->domain
-            && ($strict ? $this->local === $other->local : strcasecmp($this->local, $other->local) === 0);
+            && ($strict ? $left === $right : strcasecmp($left, $right) === 0);
     }
 
     /** Returns the last DNS label, or null for an address literal. */
@@ -86,12 +89,36 @@ final readonly class Email implements Stringable, JsonSerializable
     /** Obscures at least one character of the local part; not anonymization. */
     public function masked(): string
     {
-        $length = strlen($this->local);
+        $local = self::unquoteLocal($this->local);
+        $length = strlen($local);
+        if ($length === 0) {
+            return '*@' . $this->domain;
+        }
+
         $visible = min($length - 1, max(2, intdiv($length, 3)));
 
-        return substr($this->local, 0, $visible)
+        return substr($local, 0, $visible)
             . str_repeat('*', $length - $visible)
             . '@' . $this->domain;
+    }
+
+    /** Decode SMTP quoted-pairs without changing the stored mailbox spelling. */
+    private static function unquoteLocal(string $local): string
+    {
+        if (!str_starts_with($local, '"')) {
+            return $local;
+        }
+
+        $content = substr($local, 1, -1);
+        $decoded = '';
+        for ($i = 0, $length = strlen($content); $i < $length; ++$i) {
+            if ($content[$i] === '\\' && $i + 1 < $length) {
+                ++$i;
+            }
+            $decoded .= $content[$i];
+        }
+
+        return $decoded;
     }
 
     public function jsonSerialize(): string

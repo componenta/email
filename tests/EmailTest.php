@@ -63,3 +63,17 @@ it('rejects control characters rather than repairing addresses', function (strin
 it('does not return a DNS top-level domain for an address literal', function (): void {
     expect(Email::fromString('a@[127.0.0.1]')->tld())->toBeNull();
 });
+
+it('compares equivalent quoted local-part spellings', function (): void {
+    $plain = Email::fromString('ab@example.com');
+    expect($plain->equals(Email::fromString('"ab"@example.com')))->toBeTrue()
+        ->and($plain->equals(Email::fromString('"a\b"@example.com')))->toBeTrue()
+        ->and($plain->equals(Email::fromString('"AB"@example.com')))->toBeFalse()
+        ->and($plain->equals(Email::fromString('"AB"@example.com'), strict: false))->toBeTrue();
+});
+
+it('masks semantic local-part characters rather than SMTP quoting syntax', function (): void {
+    expect(Email::fromString('"a"@example.com')->masked())->toBe('*@example.com')
+        ->and(Email::fromString('"ab"@example.com')->masked())->toBe('a*@example.com')
+        ->and(Email::fromString('""@example.com')->masked())->toBe('*@example.com');
+});

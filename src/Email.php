@@ -27,7 +27,7 @@ final readonly class Email implements Stringable, JsonSerializable
         }
 
         $email = trim($email, ' ');
-        if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        if (strlen($email) > 254 || !EmailValidator::isValid($email)) {
             throw new InvalidArgumentException('Invalid email address.');
         }
 

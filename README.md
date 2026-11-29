@@ -36,6 +36,8 @@ $email->masked();       // "Ad*@example.com"
 
 ## Validation
 
+`EmailValidator::isValid(string $email): bool` checks the original string with PHP's `FILTER_VALIDATE_EMAIL` without allocating an `Email` or normalizing the input. It is a syntax check, not a guarantee that the stricter value object can be constructed. For example, surrounding spaces are not accepted by the raw validator, while obsolete mixed quoting accepted by PHP is not supported by the value object.
+
 `new Email()` and `Email::fromString()` throw `InvalidArgumentException` when:
 
 - the address is empty

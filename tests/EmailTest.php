@@ -87,3 +87,14 @@ it('preserves escaped quotes inside a single SMTP quoted local part', function (
     expect($email->equals(Email::fromString($email->value)))->toBeTrue()
         ->and($email->masked())->toBe('a"*@example.com');
 });
+
+it('enforces mailbox and local-part length boundaries', function (): void {
+    $local = str_repeat('a', 64);
+    $domain = str_repeat('b', 63) . '.' . str_repeat('c', 63) . '.' . str_repeat('d', 61);
+    $max = $local . '@' . $domain;
+
+    expect(strlen($max))->toBe(254)
+        ->and(Email::fromString($max)->value)->toBe($max)
+        ->and(Email::tryFromString($max . 'd'))->toBeNull()
+        ->and(Email::tryFromString($local . 'a@example.com'))->toBeNull();
+});

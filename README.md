@@ -50,6 +50,8 @@ Use `Email::tryFromString()` when invalid input should produce `null`.
 
 ## Normalization
 
+Before upgrading from 1.x, export stored PHP-serialized `Email` objects to strings using 1.x. Rebuild them with `Email::fromString()` after upgrading.
+
 The constructor trims ordinary surrounding ASCII spaces, rejects control characters and non-ASCII input, preserves local-part case and lowercases the domain. Limits are in octets. Unicode domains must be converted to ASCII A-labels before construction; SMTPUTF8 is not supported. Validation uses PHP FILTER_VALIDATE_EMAIL and does not verify mailbox ownership or deliverability.
 
 ## Helpers

@@ -4,6 +4,7 @@
     "type": "library",
     "license": "MIT",
     "require": {
+        "ext-filter": "*",
         "php": "^8.4"
     },
     "require-dev": {

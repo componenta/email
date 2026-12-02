@@ -33,6 +33,9 @@ final readonly class Email implements Stringable, JsonSerializable
 
         // A quoted local-part may itself contain an @.
         $separator = strrpos($email, '@');
+        if ($separator === false) {
+            throw new InvalidArgumentException('Invalid email address.');
+        }
         $local = substr($email, 0, $separator);
         $domain = substr($email, $separator + 1);
         if (strlen($local) > 64 || strlen($domain) > 253) {

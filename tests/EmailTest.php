@@ -56,6 +56,17 @@ it('preserves quoted local parts containing @', function (): void {
         ->and($email->equals(Email::fromString($email->jsonSerialize())))->toBeTrue();
 });
 
+it('compares decoded local parts while preserving their spelling through JSON', function (): void {
+    $quoted = Email::fromString('  "a\@b"@EXAMPLE.COM  ');
+    $plain = Email::fromString('"a@b"@example.com');
+
+    expect($quoted->equals($plain))->toBeTrue()
+        ->and($quoted->masked())->toBe('a@*@example.com')
+        ->and($quoted->isFromDomain(' EXAMPLE.com '))->toBeTrue()
+        ->and(json_decode(json_encode($quoted, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))
+        ->toBe('"a\@b"@example.com');
+});
+
 it('rejects control characters rather than repairing addresses', function (string $input): void {
     expect(Email::tryFromString($input))->toBeNull();
 })->with(["a\nb@example.com", "a@example.com\r\n", "\0a@example.com", "a\tb@example.com"]);
